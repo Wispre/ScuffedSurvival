@@ -19,8 +19,10 @@ public class BootstrapNetworkManager : NetworkBehaviour
     {
         instance.CloseScenes(scenesToClose);
 
-        SceneLoadData sld = new SceneLoadData(sceneName);
-        //sld.PreferredActiveScene = UnityEngine.SceneManagement.SceneManager.GetSceneByName(sceneName);
+        SceneLookupData lookup = new SceneLookupData(sceneName);
+        SceneLoadData sld = new SceneLoadData(lookup);
+        sld.PreferredActiveScene = new PreferredScene(lookup);
+
         NetworkConnection[] conns = instance.ServerManager.Clients.Values.ToArray();
         instance.SceneManager.LoadConnectionScenes(conns, sld);
     }
