@@ -1,111 +1,87 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 public class ThirdPersonController : MonoBehaviour
 {
-    private PlayerActionsAsset playerActionsAsset;
-    private InputAction move;
+    public PlayerStats stats;
 
     private Rigidbody rb;
-    [SerializeField] float movementForce = 1f;
-    [SerializeField] float jumpForce = 5f;
-    [SerializeField] float maxSpeed = 5f;
-    private Vector3 forceDirection = Vector3.zero;
+    private Camera playerCam;
+    private Vector3 moveDirection = Vector3.zero;
+    private bool isGrounded = true;
+    private float turnSmoothTime = 0.1f;
+    private float turnSmoothVelocity;
 
-    [SerializeField] Camera playerCam;
+    public void GetDirectionInput(InputAction.CallbackContext ctx)
+    {
+        moveDirection.x = ctx.ReadValue<Vector2>().x;
+        moveDirection.z = ctx.ReadValue<Vector2>().y;
+    }
+
+    public void Jump(InputAction.CallbackContext ctx)
+    {
+        if(ctx.started && isGrounded)
+        {
+            rb.AddForce(Vector3.up * stats.JumpForce, ForceMode.Impulse);
+        }
+    }
+
+    private void ProcessMovement()
+    {
+        Vector3 direction = moveDirection.normalized;
+
+        if (direction.magnitude >= 0.1f)
+        {
+            float targetAngle = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg + playerCam.transform.eulerAngles.y;
+            float angle = Mathf.SmoothDampAngle(transform.eulerAngles.y, targetAngle, ref turnSmoothVelocity, turnSmoothTime);
+            rb.MoveRotation(Quaternion.Euler(new Vector3(0f,angle,0f)));
+
+            Vector3 updatedDirection = Quaternion.Euler(0f, targetAngle, 0f) * Vector3.forward;
+            rb.AddForce(updatedDirection.normalized * stats.WalkSpeed, ForceMode.VelocityChange);
+        }
+    }
+
 
     private void Awake()
     {
         rb = this.GetComponent<Rigidbody>();
-        playerActionsAsset = new PlayerActionsAsset();
+        playerCam = Camera.main;
+
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
     }
 
-    private void OnEnable()
+    void Update()
     {
-        playerActionsAsset.Player.Jump.started += OnJump;
-        move = playerActionsAsset.Player.Move;
-        playerActionsAsset.Player.Enable();
-    }
-
-    void OnDisable()
-    {
-        playerActionsAsset.Player.Jump.started -= OnJump;
-        playerActionsAsset.Player.Disable();
+        IsGroundedCheck();
     }
 
     private void FixedUpdate()
     {
-        forceDirection += move.ReadValue<Vector2>().x * GetCamRight(playerCam) * movementForce;
-        forceDirection += move.ReadValue<Vector2>().y * GetCamForward(playerCam) * movementForce;
-
-        rb.AddForce(forceDirection, ForceMode.Impulse);
-        forceDirection = Vector3.zero;
-
-        if (rb.velocity.y < 0f)
-        {
-            rb.velocity += Vector3.down * Physics.gravity.y * Time.fixedDeltaTime;
-        }
-
-        Vector3 horizontalVeocity = rb.velocity;
-        horizontalVeocity.y = 0;
-        if (horizontalVeocity.sqrMagnitude > maxSpeed * maxSpeed)
-        {
-            rb.velocity = horizontalVeocity.normalized * maxSpeed + Vector3.up * rb.velocity.y;
-        }
-
-        LookAt();
+        ProcessMovement();
     }
-
-    private void LookAt()
-    {
-        Vector3 direction = rb.velocity;
-        direction.y = 0f;
-
-        if (move.ReadValue<Vector2>().sqrMagnitude > 0.1f && direction.sqrMagnitude > 0.1f)
-        {
-            this.rb.rotation = Quaternion.LookRotation(direction, Vector3.up);
-        }
-        else
-        {
-            rb.angularVelocity = Vector3.zero;
-        }
-    }
-
-    private Vector3 GetCamForward(Camera playerCam)
-    {
-        Vector3 forward = playerCam.transform.forward;
-        forward.y = 0;
-        return forward.normalized;
-    }
-
-    private Vector3 GetCamRight(Camera playerCam)
-    {
-        Vector3 right = playerCam.transform.right;
-        right.y = 0;
-        return right.normalized;
-    }
-
-    private void OnJump(InputAction.CallbackContext ctx)
-    {
-        if (IsGrounded())
-        {
-            forceDirection += Vector3.up * jumpForce;
-        }
-    }
-
-    private bool IsGrounded()
+    private void IsGroundedCheck()
     {
         Ray ray = new Ray(this.transform.position + Vector3.up * 0.025f, Vector3.down);
         if (Physics.Raycast(ray, out RaycastHit hit, 0.3f))
         {
-            return true;
+            isGrounded = true;
         }
         else
         {
-            return false;
+            isGrounded = false;
+        }
+    }
+
+    private void FallFaster()
+    {
+        if (isGrounded)
+        {
+
         }
     }
 }
