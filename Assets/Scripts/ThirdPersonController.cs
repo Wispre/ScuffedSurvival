@@ -1,7 +1,5 @@
-using System;
 using System.Collections;
 using System.Collections.Generic;
-using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -15,6 +13,9 @@ public class ThirdPersonController : MonoBehaviour
     private bool isGrounded = true;
     private float turnSmoothTime = 0.1f;
     private float turnSmoothVelocity;
+    private float moveSpeed;
+
+    private Coroutine gravityCheckCo = null;
 
     public void GetDirectionInput(InputAction.CallbackContext ctx)
     {
@@ -26,6 +27,7 @@ public class ThirdPersonController : MonoBehaviour
     {
         if(ctx.started && isGrounded)
         {
+            rb.velocity = new Vector3(rb.velocity.x, 0f, rb.velocity.z);
             rb.AddForce(Vector3.up * stats.JumpForce, ForceMode.Impulse);
         }
     }
@@ -41,15 +43,31 @@ public class ThirdPersonController : MonoBehaviour
             rb.MoveRotation(Quaternion.Euler(new Vector3(0f,angle,0f)));
 
             Vector3 updatedDirection = Quaternion.Euler(0f, targetAngle, 0f) * Vector3.forward;
-            rb.AddForce(updatedDirection.normalized * stats.WalkSpeed, ForceMode.VelocityChange);
+
+            updatedDirection = CheckSlope(updatedDirection);
+
+            rb.AddForce(updatedDirection.normalized * moveSpeed, ForceMode.VelocityChange);
         }
     }
 
+    private Vector3 CheckSlope(Vector3 direction)
+    {
+        Ray ray = new Ray(transform.position + Vector3.up * 0.025f, Vector3.down);
+        if (Physics.Raycast(ray, out RaycastHit hit, 0.3f))
+        {
+            return Vector3.ProjectOnPlane(direction, hit.normal).normalized * direction.magnitude;
+        }
+        else
+        {
+            return direction;
+        }
+    }
 
     private void Awake()
     {
         rb = this.GetComponent<Rigidbody>();
         playerCam = Camera.main;
+        moveSpeed = stats.WalkSpeed;
 
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
@@ -63,11 +81,14 @@ public class ThirdPersonController : MonoBehaviour
     private void FixedUpdate()
     {
         ProcessMovement();
+        LimitSpeed();
+        AdjustGravity();
+        FallFaster();
     }
     private void IsGroundedCheck()
     {
-        Ray ray = new Ray(this.transform.position + Vector3.up * 0.025f, Vector3.down);
-        if (Physics.Raycast(ray, out RaycastHit hit, 0.3f))
+        Ray ray = new Ray(transform.position + Vector3.up * 0.025f, Vector3.down);
+        if (Physics.Raycast(ray, out RaycastHit hit, 0.2f))
         {
             isGrounded = true;
         }
@@ -77,11 +98,48 @@ public class ThirdPersonController : MonoBehaviour
         }
     }
 
+    private void LimitSpeed()
+    {
+        Vector3 flatVel = new Vector3(rb.velocity.x, 0f, rb.velocity.z);
+
+        if (flatVel.magnitude > 15f)
+        {
+            Vector3 limitedVel = flatVel.normalized * 15f;
+            rb.velocity = new Vector3(limitedVel.x, rb.velocity.y, limitedVel.z);
+        }
+    }
+
     private void FallFaster()
     {
-        if (isGrounded)
+        if (!isGrounded && rb.velocity.y <= 0f)
         {
-
+            rb.AddForce(Physics.gravity * 2, ForceMode.Force);
         }
+    }
+
+    private void AdjustGravity()
+    {
+        var isFloating = isGrounded && gravityCheckCo == null && rb.useGravity == false && !Physics.Raycast(transform.position, Vector3.down, 0.1f);
+
+        if (isGrounded && gravityCheckCo == null && rb.useGravity == true)
+        {
+            gravityCheckCo = StartCoroutine(RemoveGravity());
+        }
+        else if(isGrounded == false && rb.useGravity == false)
+        {
+            rb.useGravity = true;
+        }
+
+        if (isFloating && moveDirection == Vector3.zero)
+        {
+            rb.AddForce(Physics.gravity * 2, ForceMode.Force);
+        }
+    }
+
+    private IEnumerator RemoveGravity()
+    {
+        yield return new WaitForSeconds(0.1f);
+        rb.useGravity = false;
+        gravityCheckCo = null;
     }
 }
