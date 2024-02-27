@@ -1,11 +1,12 @@
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 public class ThirdPersonController : MonoBehaviour
 {
     public PlayerStats stats;
+
+    public Transform CenterOfPlayer;
 
     private Rigidbody rb;
     private Camera playerCam;
@@ -15,7 +16,10 @@ public class ThirdPersonController : MonoBehaviour
     private float turnSmoothVelocity;
     private float moveSpeed;
 
+    private bool isSprinting = false;
+
     private Coroutine gravityCheckCo = null;
+    private Coroutine speedingUpCo = null;
 
     public void GetDirectionInput(InputAction.CallbackContext ctx)
     {
@@ -32,9 +36,35 @@ public class ThirdPersonController : MonoBehaviour
         }
     }
 
+    public void Sprint(InputAction.CallbackContext ctx)
+    {
+        if (ctx.started)
+        {
+            isSprinting = true;
+            speedingUpCo = StartCoroutine(HandleSpeedUp());
+        }
+
+        if (ctx.canceled)
+        {
+            isSprinting = false;
+            moveSpeed = stats.WalkSpeed;    
+
+            if(speedingUpCo != null)
+            {
+                StopCoroutine(speedingUpCo);
+                speedingUpCo = null;
+            }
+        }
+    }
+
     private void ProcessMovement()
     {
+        bool isMantling = false;
         Vector3 direction = moveDirection.normalized;
+
+        bool middleBodyIsClear = !Physics.Raycast(CenterOfPlayer.position, transform.forward, 1f);
+        bool toesHittingWall = Physics.Raycast(transform.position, transform.forward, out RaycastHit hit, 1f);
+        isMantling = middleBodyIsClear && toesHittingWall;
 
         if (direction.magnitude >= 0.1f)
         {
@@ -46,7 +76,15 @@ public class ThirdPersonController : MonoBehaviour
 
             updatedDirection = CheckSlope(updatedDirection);
 
-            rb.AddForce(updatedDirection.normalized * moveSpeed, ForceMode.VelocityChange);
+
+            if (isMantling && Vector3.Dot(hit.normal, Vector3.up) == 0)
+            {
+                rb.AddForce(Vector3.up * 20f, ForceMode.Force);
+            }
+            else
+            {
+                rb.AddForce(updatedDirection.normalized * moveSpeed, ForceMode.Force);
+            }
         }
     }
 
@@ -73,9 +111,10 @@ public class ThirdPersonController : MonoBehaviour
         Cursor.visible = false;
     }
 
-    void Update()
+    private void Update()
     {
         IsGroundedCheck();
+        ChangeSpeedIfNotMoving();
     }
 
     private void FixedUpdate()
@@ -85,6 +124,7 @@ public class ThirdPersonController : MonoBehaviour
         AdjustGravity();
         FallFaster();
     }
+
     private void IsGroundedCheck()
     {
         Ray ray = new Ray(transform.position + Vector3.up * 0.025f, Vector3.down);
@@ -136,9 +176,39 @@ public class ThirdPersonController : MonoBehaviour
         }
     }
 
+    private IEnumerator HandleSpeedUp()
+    {
+        while (moveSpeed < stats.SprintSpeed)
+        {
+            moveSpeed += stats.Acceleration * Time.deltaTime;
+            if (moveSpeed > stats.SprintSpeed)
+            {
+                moveSpeed = stats.SprintSpeed;
+            }
+
+            yield return null;
+        }
+
+        speedingUpCo = null;
+    }
+
+    private void ChangeSpeedIfNotMoving()
+    {
+        bool NoMovementInput = moveDirection.magnitude <= 0.1f;
+
+        if (NoMovementInput)
+        {
+            moveSpeed = stats.WalkSpeed;
+        }
+        else if (moveDirection.magnitude > 0.1f && isSprinting && speedingUpCo == null)
+        {
+            speedingUpCo = StartCoroutine(HandleSpeedUp());
+        }
+    }
+
     private IEnumerator RemoveGravity()
     {
-        yield return new WaitForSeconds(0.1f);
+        yield return new WaitForSeconds(0.5f);
         rb.useGravity = false;
         gravityCheckCo = null;
     }
