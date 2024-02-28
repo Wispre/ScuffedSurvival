@@ -333,7 +333,7 @@ MonoBehaviour:
   _objectPool: {fileID: 0}
   _persistence: 0
   _logging: {fileID: 0}
-  _spawnablePrefabs: {fileID: 11400000, guid: c66f719d674942e4c8d8387fa954da88, type: 2}
+  _spawnablePrefabs: {fileID: 11400000, guid: 77e7f41da10587440a1c4078f409026d, type: 2}
 --- !u!1 &8376065658454668583
 GameObject:
   m_ObjectHideFlags: 0

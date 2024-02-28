@@ -9,6 +9,7 @@ public class ThirdPersonController : NetworkBehaviour
     public PlayerStats stats;
 
     public Transform CenterOfPlayer;
+    public MovementState CurrentMovementState { get; private set; } = MovementState.Idling;
 
     private Rigidbody rb;
     private Camera playerCam;
@@ -18,7 +19,10 @@ public class ThirdPersonController : NetworkBehaviour
     private float turnSmoothVelocity;
     private float moveSpeed;
 
+    private bool isWalking = false;
     private bool isSprinting = false;
+    private bool isMantling = false;
+    private bool isFalling = false;
 
     private Coroutine gravityCheckCo = null;
     private Coroutine speedingUpCo = null;
@@ -75,9 +79,9 @@ public class ThirdPersonController : NetworkBehaviour
         if (ctx.canceled)
         {
             isSprinting = false;
-            moveSpeed = stats.WalkSpeed;    
+            moveSpeed = stats.WalkSpeed;
 
-            if(speedingUpCo != null)
+            if (speedingUpCo != null)
             {
                 StopCoroutine(speedingUpCo);
                 speedingUpCo = null;
@@ -87,31 +91,36 @@ public class ThirdPersonController : NetworkBehaviour
 
     private void ProcessMovement()
     {
-        bool isMantling = false;
+        bool canMantle = false;
         Vector3 direction = moveDirection.normalized;
 
         bool middleBodyIsClear = !Physics.Raycast(CenterOfPlayer.position, transform.forward, 1f);
         bool toesHittingWall = Physics.Raycast(transform.position, transform.forward, out RaycastHit hit, 1f);
-        isMantling = middleBodyIsClear && toesHittingWall;
+        canMantle = middleBodyIsClear && toesHittingWall;
 
         if (direction.magnitude >= 0.1f)
         {
             float targetAngle = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg + playerCam.transform.eulerAngles.y;
             float angle = Mathf.SmoothDampAngle(transform.eulerAngles.y, targetAngle, ref turnSmoothVelocity, turnSmoothTime);
-            rb.MoveRotation(Quaternion.Euler(new Vector3(0f,angle,0f)));
+            rb.MoveRotation(Quaternion.Euler(new Vector3(0f, angle, 0f)));
 
             Vector3 updatedDirection = Quaternion.Euler(0f, targetAngle, 0f) * Vector3.forward;
 
             updatedDirection = CheckSlope(updatedDirection);
 
 
-            if (isMantling && Vector3.Dot(hit.normal, Vector3.up) == 0)
+            if (canMantle && Vector3.Dot(hit.normal, Vector3.up) == 0)
             {
                 rb.AddForce(Vector3.up * 20f, ForceMode.Force);
+                this.isMantling = true;
+                this.isWalking = false;
+                this.isSprinting = false;
             }
             else
             {
                 rb.AddForce(updatedDirection.normalized * moveSpeed, ForceMode.Force);
+                this.isWalking = true;
+                this.isMantling = false;
             }
         }
     }
@@ -134,6 +143,7 @@ public class ThirdPersonController : NetworkBehaviour
         if (!IsOwner) return;
         IsGroundedCheck();
         ChangeSpeedIfNotMoving();
+        UpdateMovementState();
     }
 
     private void FixedUpdate()
@@ -174,6 +184,11 @@ public class ThirdPersonController : NetworkBehaviour
         if (!isGrounded && rb.velocity.y <= 0f)
         {
             rb.AddForce(Physics.gravity * 2, ForceMode.Force);
+            isFalling = true;
+        }
+        else
+        {
+            isFalling = false;
         }
     }
 
@@ -185,7 +200,7 @@ public class ThirdPersonController : NetworkBehaviour
         {
             gravityCheckCo = StartCoroutine(RemoveGravity());
         }
-        else if(isGrounded == false && rb.useGravity == false)
+        else if (isGrounded == false && rb.useGravity == false)
         {
             rb.useGravity = true;
         }
@@ -219,10 +234,12 @@ public class ThirdPersonController : NetworkBehaviour
         if (NoMovementInput)
         {
             moveSpeed = stats.WalkSpeed;
+            isSprinting = false;
         }
         else if (moveDirection.magnitude > 0.1f && isSprinting && speedingUpCo == null)
         {
             speedingUpCo = StartCoroutine(HandleSpeedUp());
+            isSprinting = true;
         }
     }
 
@@ -232,4 +249,60 @@ public class ThirdPersonController : NetworkBehaviour
         rb.useGravity = false;
         gravityCheckCo = null;
     }
+
+    private void UpdateMovementState()
+    {
+        if (isMantling)
+        {
+            ChangeState(MovementState.Mantling);
+        }
+        else if(isFalling)
+        {
+            ChangeState(MovementState.Falling);
+        }
+        else if (isSprinting)
+        {
+            ChangeState(MovementState.Sprinting);
+        }
+        else if(isWalking){
+            ChangeState(MovementState.Walking);
+        }
+        else
+        {
+            ChangeState(MovementState.Idling);
+        }
+    }
+
+    private void ChangeState(MovementState movementState)
+    {
+        if (this.CurrentMovementState == movementState) return;
+
+        switch (movementState)
+        {
+            case MovementState.Walking:
+                this.CurrentMovementState = MovementState.Walking;
+                break;
+            case MovementState.Sprinting:
+                this.CurrentMovementState = MovementState.Walking;
+                break;
+            case MovementState.Mantling:
+                this.CurrentMovementState = MovementState.Walking;
+                break;
+            case MovementState.Falling:
+                this.CurrentMovementState = MovementState.Falling;
+                break;
+            default:
+                this.CurrentMovementState = MovementState.Idling;
+                break;
+        }
+    }
+
+}
+public enum MovementState
+{
+    Idling,
+    Walking,
+    Sprinting,
+    Mantling,
+    Falling
 }
