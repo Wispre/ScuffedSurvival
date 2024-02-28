@@ -221,7 +221,7 @@ namespace FishNet.Object
             else
             {
                 _addedNetworkObject = transform.root.gameObject.AddComponent<NetworkObject>();
-                Debug.Log($"Script {GetType().Name} on object {gameObject.name} added a NetworkObject component to {transform.root.name}.");
+                //Debug.Log($"Script {GetType().Name} on object {gameObject.name} added a NetworkObject component to {transform.root.name}.");
             }
 
             AlertToDuplicateNetworkObjects(_addedNetworkObject.transform);
