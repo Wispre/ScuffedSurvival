@@ -74,3 +74,8 @@ crashlytics-build.properties
 
 DefaultPrefabObjects.asset
 DefaultPrefabObjects.asset.meta
+
+*.sln.meta
+*.unitypackage.meta
+*.csproj.meta
+ShaderGraphSettings.asset
