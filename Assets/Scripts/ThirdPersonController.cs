@@ -1,8 +1,10 @@
 using System.Collections;
+using FishNet.Object;
+using FishNet.Connection;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-public class ThirdPersonController : MonoBehaviour
+public class ThirdPersonController : NetworkBehaviour
 {
     public PlayerStats stats;
 
@@ -21,15 +23,39 @@ public class ThirdPersonController : MonoBehaviour
     private Coroutine gravityCheckCo = null;
     private Coroutine speedingUpCo = null;
 
+    public override void OnStartClient()
+    {
+        base.OnStartClient();
+
+        if (base.IsOwner)
+        {
+            rb = this.GetComponent<Rigidbody>();
+            playerCam = Camera.main;
+            moveSpeed = stats.WalkSpeed;
+
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
+        else
+        {
+            gameObject.GetComponent<ThirdPersonController>().enabled = false;
+        }
+    }
+
     public void GetDirectionInput(InputAction.CallbackContext ctx)
     {
+        if (!IsOwner) return;
+
         moveDirection.x = ctx.ReadValue<Vector2>().x;
         moveDirection.z = ctx.ReadValue<Vector2>().y;
+
     }
 
     public void Jump(InputAction.CallbackContext ctx)
     {
-        if(ctx.started && isGrounded)
+        if (!IsOwner) return;
+
+        if (ctx.started && isGrounded)
         {
             rb.velocity = new Vector3(rb.velocity.x, 0f, rb.velocity.z);
             rb.AddForce(Vector3.up * stats.JumpForce, ForceMode.Impulse);
@@ -38,6 +64,8 @@ public class ThirdPersonController : MonoBehaviour
 
     public void Sprint(InputAction.CallbackContext ctx)
     {
+        if (!IsOwner) return;
+
         if (ctx.started)
         {
             isSprinting = true;
@@ -101,24 +129,16 @@ public class ThirdPersonController : MonoBehaviour
         }
     }
 
-    private void Awake()
-    {
-        rb = this.GetComponent<Rigidbody>();
-        playerCam = Camera.main;
-        moveSpeed = stats.WalkSpeed;
-
-        Cursor.lockState = CursorLockMode.Locked;
-        Cursor.visible = false;
-    }
-
     private void Update()
     {
+        if (!IsOwner) return;
         IsGroundedCheck();
         ChangeSpeedIfNotMoving();
     }
 
     private void FixedUpdate()
     {
+        if (!IsOwner) return;
         ProcessMovement();
         LimitSpeed();
         AdjustGravity();
