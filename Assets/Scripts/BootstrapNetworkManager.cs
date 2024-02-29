@@ -20,7 +20,7 @@ public class BootstrapNetworkManager : NetworkBehaviour
         instance.CloseScenes(scenesToClose);
 
         SceneLookupData lookup = new SceneLookupData(sceneName);
-        SceneLoadData sld = new SceneLoadData(lookup);
+        SceneLoadData sld = new SceneLoadData(sceneName);
         sld.PreferredActiveScene = new PreferredScene(lookup);
 
         NetworkConnection[] conns = instance.ServerManager.Clients.Values.ToArray();

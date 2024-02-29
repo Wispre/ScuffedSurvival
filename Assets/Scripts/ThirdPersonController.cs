@@ -3,6 +3,7 @@ using FishNet.Object;
 using FishNet.Connection;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using System;
 
 public class ThirdPersonController : NetworkBehaviour
 {
@@ -10,6 +11,7 @@ public class ThirdPersonController : NetworkBehaviour
 
     public Transform CenterOfPlayer;
     public MovementState CurrentMovementState { get; private set; } = MovementState.Idling;
+    public Action<MovementState> OnMovementStateChange;
 
     private Rigidbody rb;
     private Camera playerCam;
@@ -18,6 +20,8 @@ public class ThirdPersonController : NetworkBehaviour
     private float turnSmoothTime = 0.1f;
     private float turnSmoothVelocity;
     private float moveSpeed;
+
+    private bool isHoldingSprint = false;
 
     private bool isWalking = false;
     private bool isSprinting = false;
@@ -72,20 +76,20 @@ public class ThirdPersonController : NetworkBehaviour
 
         if (ctx.started)
         {
-            isSprinting = true;
+            isHoldingSprint = true;
             speedingUpCo = StartCoroutine(HandleSpeedUp());
         }
 
         if (ctx.canceled)
         {
-            isSprinting = false;
-            moveSpeed = stats.WalkSpeed;
-
             if (speedingUpCo != null)
             {
                 StopCoroutine(speedingUpCo);
                 speedingUpCo = null;
             }
+
+            isHoldingSprint = false;
+            moveSpeed = stats.WalkSpeed;
         }
     }
 
@@ -121,8 +125,13 @@ public class ThirdPersonController : NetworkBehaviour
                 rb.AddForce(updatedDirection.normalized * moveSpeed, ForceMode.Force);
                 this.isWalking = true;
                 this.isMantling = false;
+                this.isSprinting = false;
             }
         }
+        else
+        {
+            isWalking = false;
+        }   
     }
 
     private Vector3 CheckSlope(Vector3 direction)
@@ -229,16 +238,22 @@ public class ThirdPersonController : NetworkBehaviour
 
     private void ChangeSpeedIfNotMoving()
     {
-        bool NoMovementInput = moveDirection.magnitude <= 0.1f;
+        bool noMovementInput = moveDirection.magnitude <= 0.1f;
+        bool thereIsMovementInput = moveDirection.magnitude > 0.1f;
 
-        if (NoMovementInput)
+        if (noMovementInput)
         {
             moveSpeed = stats.WalkSpeed;
             isSprinting = false;
+            isWalking = false;
         }
-        else if (moveDirection.magnitude > 0.1f && isSprinting && speedingUpCo == null)
+        else if (thereIsMovementInput && isHoldingSprint && speedingUpCo == null)
         {
             speedingUpCo = StartCoroutine(HandleSpeedUp());
+            isSprinting = true;
+        }
+        else if (isHoldingSprint)
+        {
             isSprinting = true;
         }
     }
@@ -283,10 +298,10 @@ public class ThirdPersonController : NetworkBehaviour
                 this.CurrentMovementState = MovementState.Walking;
                 break;
             case MovementState.Sprinting:
-                this.CurrentMovementState = MovementState.Walking;
+                this.CurrentMovementState = MovementState.Sprinting;
                 break;
             case MovementState.Mantling:
-                this.CurrentMovementState = MovementState.Walking;
+                this.CurrentMovementState = MovementState.Mantling;
                 break;
             case MovementState.Falling:
                 this.CurrentMovementState = MovementState.Falling;
@@ -295,8 +310,9 @@ public class ThirdPersonController : NetworkBehaviour
                 this.CurrentMovementState = MovementState.Idling;
                 break;
         }
-    }
 
+        OnMovementStateChange?.Invoke(CurrentMovementState);
+    }
 }
 public enum MovementState
 {

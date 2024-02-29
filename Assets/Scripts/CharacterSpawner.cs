@@ -1,8 +1,11 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using Cinemachine;
 using FishNet.Connection;
 using FishNet.Object;
+using FishNet.Object.Synchronizing;
+using TMPro;
 using UnityEngine;
 
 public class CharacterSpawner : NetworkBehaviour
@@ -10,11 +13,12 @@ public class CharacterSpawner : NetworkBehaviour
     public GameObject playerCharacter;
     public CinemachineFreeLook cam;
 
+    public ThirdPersonController controller;
+    public Action OnSelfSpawn;
+
     public override void OnStartClient()
     {
         base.OnStartClient();
-
-        //GetComponent<CharacterSpawner>().enabled = false;
         SpawnSelf(playerCharacter, Vector3.zero, LocalConnection);
     }
 
@@ -24,6 +28,15 @@ public class CharacterSpawner : NetworkBehaviour
         GameObject spawned = Instantiate(obj, spawnPoint, Quaternion.identity);
         ServerManager.Spawn(spawned, conn);
         SetUpCam(spawned);
+
+        RpcSavePlayerLocally(conn, spawned);
+    }
+
+    [TargetRpc]
+    private void RpcSavePlayerLocally(NetworkConnection conn, GameObject obj)
+    {
+        controller = obj.GetComponent<ThirdPersonController>();
+        OnSelfSpawn?.Invoke();
     }
 
     private void SetUpCam(GameObject player)
