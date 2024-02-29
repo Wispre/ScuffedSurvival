@@ -24,12 +24,14 @@ public class BootstrapNetworkManager : NetworkBehaviour
         sld.PreferredActiveScene = new PreferredScene(lookup);
 
         NetworkConnection[] conns = instance.ServerManager.Clients.Values.ToArray();
+
         instance.SceneManager.LoadConnectionScenes(conns, sld);
     }
 
     [ServerRpc(RequireOwnership = false)]
     private void CloseScenes(string[] scenesToClose)
     {
+        Debug.Log($"<color=red>{instance.ServerManager.Clients.Values.ToArray().Length}</color>");
         CloseScenesObserver(scenesToClose);
     }
 
@@ -39,7 +41,6 @@ public class BootstrapNetworkManager : NetworkBehaviour
         foreach (var sceneName in scenesToClose)
         {
             UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(sceneName);
-
         }
     }
 }
