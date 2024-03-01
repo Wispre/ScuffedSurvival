@@ -31,7 +31,6 @@ public class BootstrapNetworkManager : NetworkBehaviour
     [ServerRpc(RequireOwnership = false)]
     private void CloseScenes(string[] scenesToClose)
     {
-        Debug.Log($"<color=red>{instance.ServerManager.Clients.Values.ToArray().Length}</color>");
         CloseScenesObserver(scenesToClose);
     }
 

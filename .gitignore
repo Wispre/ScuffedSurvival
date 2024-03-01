@@ -72,10 +72,8 @@ crashlytics-build.properties
 /[Aa]ssets/[Ss]treamingAssets/aa/*
 
 
-#DefaultPrefabObjects.asset
 DefaultPrefabObjects.asset.meta
 
 *.sln.meta
 *.unitypackage.meta
 *.csproj.meta
-ShaderGraphSettings.asset
