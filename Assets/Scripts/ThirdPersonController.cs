@@ -106,6 +106,7 @@ public class ThirdPersonController : NetworkBehaviour
         if (!IsOwner) return;
         IsGroundedCheck();
         ChangeSpeedIfNotMoving();
+        CheckIfJumpLanded();
         UpdateMovementState();
     }
 
@@ -156,11 +157,6 @@ public class ThirdPersonController : NetworkBehaviour
             isWalking = false;
             isMantling = false;
             isSprinting = false;
-        }
-
-        if (isGrounded)
-        {
-            isJumping = true;
         }
     }
 
@@ -257,6 +253,16 @@ public class ThirdPersonController : NetworkBehaviour
         }
 
         speedingUpCo = null;
+    }
+
+    private void CheckIfJumpLanded()
+    {
+        if (isJumping && rb.velocity.y < 0 && isGrounded)
+        {
+            isJumping = false;
+        }
+
+        Debug.Log(isJumping);
     }
 
     private void ChangeSpeedIfNotMoving()
