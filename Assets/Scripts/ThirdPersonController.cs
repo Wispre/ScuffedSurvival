@@ -21,6 +21,7 @@ public class ThirdPersonController : NetworkBehaviour
     private float turnSmoothVelocity;
     private float moveSpeed;
     private Vector3 footOffset = new Vector3(0f,0.01f,0f);
+    private float jumpCutMultiplier = 0.5f;
 
     private bool isHoldingSprint = false;
 
@@ -70,6 +71,10 @@ public class ThirdPersonController : NetworkBehaviour
             isJumping = true;
             rb.velocity = new Vector3(rb.velocity.x, 0f, rb.velocity.z);
             rb.AddForce(Vector3.up * stats.JumpForce, ForceMode.Impulse);
+        }
+        else if (ctx.canceled && !isGrounded && rb.velocity.y > 0 && isJumping)
+        {
+            rb.AddForce(Vector2.down * rb.velocity.y * (1 - jumpCutMultiplier), ForceMode.Impulse);
         }
     }
 
@@ -151,7 +156,12 @@ public class ThirdPersonController : NetworkBehaviour
             isWalking = false;
             isMantling = false;
             isSprinting = false;
-        }   
+        }
+
+        if (isGrounded)
+        {
+            isJumping = true;
+        }
     }
 
     private bool CheckIfCanMantle(bool thereIsInput, out RaycastHit raycastHit)
