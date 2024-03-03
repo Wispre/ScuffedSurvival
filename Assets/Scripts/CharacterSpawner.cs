@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using Cinemachine;
 using FishNet.Connection;
 using FishNet.Object;
-using FishNet.Object.Synchronizing;
+using Steamworks;
 using TMPro;
 using UnityEngine;
 
@@ -19,16 +19,15 @@ public class CharacterSpawner : NetworkBehaviour
     public override void OnStartClient()
     {
         base.OnStartClient();
-        SpawnSelf(playerCharacter, Vector3.zero, LocalConnection);
+        SpawnSelf(playerCharacter, Vector3.zero, LocalConnection, SteamFriends.GetPersonaName().ToString());
     }
 
     [ServerRpc(RequireOwnership = false)]
-    private void SpawnSelf(GameObject obj, Vector3 spawnPoint, NetworkConnection conn)
+    private void SpawnSelf(GameObject obj, Vector3 spawnPoint, NetworkConnection conn, string playerName)
     {
         GameObject spawned = Instantiate(obj, spawnPoint, Quaternion.identity);
+        SetUIName(spawned, playerName);
         ServerManager.Spawn(spawned, conn);
-        SetUpCam(spawned);
-
         RpcSavePlayerLocally(conn, spawned);
     }
 
@@ -36,6 +35,7 @@ public class CharacterSpawner : NetworkBehaviour
     private void RpcSavePlayerLocally(NetworkConnection conn, GameObject obj)
     {
         controller = obj.GetComponent<ThirdPersonController>();
+        SetUpCam(obj);
         OnSelfSpawn?.Invoke();
     }
 
@@ -45,5 +45,18 @@ public class CharacterSpawner : NetworkBehaviour
 
         cam.LookAt = target;
         cam.Follow = target;
+    }
+
+    private void SetUIName(GameObject spawned, string playerName)
+    {
+        spawned.transform.name = playerName;
+
+        var textComponent = spawned.transform.Find("Canvas/Text_Name");
+
+        if(textComponent.TryGetComponent<TMP_Text>(out TMP_Text Name))
+        {
+            Name.text = playerName;
+        }
+
     }
 }

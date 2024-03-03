@@ -20,6 +20,7 @@ public class ThirdPersonController : NetworkBehaviour
     private float turnSmoothTime = 0.1f;
     private float turnSmoothVelocity;
     private float moveSpeed;
+    private Vector3 footOffset = new Vector3(0f,0.01f,0f);
 
     private bool isHoldingSprint = false;
 
@@ -27,6 +28,7 @@ public class ThirdPersonController : NetworkBehaviour
     private bool isSprinting = false;
     private bool isMantling = false;
     private bool isFalling = false;
+    private bool isJumping = false;
 
     private Coroutine gravityCheckCo = null;
     private Coroutine speedingUpCo = null;
@@ -65,6 +67,7 @@ public class ThirdPersonController : NetworkBehaviour
 
         if (ctx.started && isGrounded)
         {
+            isJumping = true;
             rb.velocity = new Vector3(rb.velocity.x, 0f, rb.velocity.z);
             rb.AddForce(Vector3.up * stats.JumpForce, ForceMode.Impulse);
         }
@@ -93,16 +96,32 @@ public class ThirdPersonController : NetworkBehaviour
         }
     }
 
+    private void Update()
+    {
+        if (!IsOwner) return;
+        IsGroundedCheck();
+        ChangeSpeedIfNotMoving();
+        UpdateMovementState();
+    }
+
+    private void FixedUpdate()
+    {
+        if (!IsOwner) return;
+        ProcessMovement();
+        LimitSpeed();
+        AdjustGravity();
+        FallFaster();
+    }
+
     private void ProcessMovement()
     {
         bool canMantle = false;
         Vector3 direction = moveDirection.normalized;
+        bool thereIsInput = direction.magnitude >= 0.1f;
 
-        bool middleBodyIsClear = !Physics.Raycast(CenterOfPlayer.position, transform.forward, 1f);
-        bool toesHittingWall = Physics.Raycast(transform.position, transform.forward, out RaycastHit hit, 1f);
-        canMantle = middleBodyIsClear && toesHittingWall;
+        canMantle = CheckIfCanMantle(thereIsInput, out RaycastHit hit);
 
-        if (direction.magnitude >= 0.1f)
+        if (thereIsInput)
         {
             float targetAngle = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg + playerCam.transform.eulerAngles.y;
             float angle = Mathf.SmoothDampAngle(transform.eulerAngles.y, targetAngle, ref turnSmoothVelocity, turnSmoothTime);
@@ -111,7 +130,6 @@ public class ThirdPersonController : NetworkBehaviour
             Vector3 updatedDirection = Quaternion.Euler(0f, targetAngle, 0f) * Vector3.forward;
 
             updatedDirection = CheckSlope(updatedDirection);
-
 
             if (canMantle && Vector3.Dot(hit.normal, Vector3.up) == 0)
             {
@@ -131,7 +149,17 @@ public class ThirdPersonController : NetworkBehaviour
         else
         {
             isWalking = false;
+            isMantling = false;
+            isSprinting = false;
         }   
+    }
+
+    private bool CheckIfCanMantle(bool thereIsInput, out RaycastHit raycastHit)
+    {
+        bool middleBodyIsClear = !Physics.Raycast(CenterOfPlayer.position, transform.forward, 1f);
+        bool toesHittingWall = Physics.Raycast(transform.position + footOffset, transform.forward, out RaycastHit hit, 1f);
+        raycastHit = hit;
+        return middleBodyIsClear && toesHittingWall && isGrounded == false && thereIsInput;
     }
 
     private Vector3 CheckSlope(Vector3 direction)
@@ -145,23 +173,6 @@ public class ThirdPersonController : NetworkBehaviour
         {
             return direction;
         }
-    }
-
-    private void Update()
-    {
-        if (!IsOwner) return;
-        IsGroundedCheck();
-        ChangeSpeedIfNotMoving();
-        UpdateMovementState();
-    }
-
-    private void FixedUpdate()
-    {
-        if (!IsOwner) return;
-        ProcessMovement();
-        LimitSpeed();
-        AdjustGravity();
-        FallFaster();
     }
 
     private void IsGroundedCheck()
@@ -222,6 +233,8 @@ public class ThirdPersonController : NetworkBehaviour
 
     private IEnumerator HandleSpeedUp()
     {
+        moveSpeed = stats.SprintSpeed * 0.8f;
+
         while (moveSpeed < stats.SprintSpeed)
         {
             moveSpeed += stats.Acceleration * Time.deltaTime;
