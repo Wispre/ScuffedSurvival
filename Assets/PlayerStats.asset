@@ -12,9 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f77f7414a752b6d4d8a0a28a3911a211, type: 3}
   m_Name: PlayerStats
   m_EditorClassIdentifier: 
-  WalkSpeed: 10
-  SprintSpeed: 25
-  Acceleration: 5
+  WalkSpeed: 18
+  SprintSpeed: 40
+  Acceleration: 8
   MaxSlopeAngle: 40
   JumpForce: 10
   MaxSpeed: 10
